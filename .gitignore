@@ -1,0 +1,9 @@
+# Terraform local plugins and state files
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+
+# Node.js dependencies
+node_modules/
+.env

@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: foodi-ind-Config 
+data:
+  APP_NAME: "Foodi Ind"
+  CITY_LIST: "Pune,Mumbai,Delhi,Bengaluru"
+    

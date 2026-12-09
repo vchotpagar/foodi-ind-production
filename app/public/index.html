@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foodi Ind | Pan-India Food Delivery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans">
+
+  <!-- Top Production Navbar with RBAC Role Switcher -->
+  <nav class="bg-orange-600 text-white shadow-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl font-extrabold tracking-tight">🍔 Foodi Ind</span>
+        <span class="bg-orange-800 text-xs px-2 py-1 rounded uppercase tracking-wider">Pan-India Prod</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <label class="text-sm font-medium">City:</label>
+        <select id="cityFilter" onchange="loadData()" class="bg-white text-gray-800 text-sm rounded px-2 py-1 font-semibold">
+          <option value="All">All India</option>
+          <option value="Pune">Pune</option>
+          <option value="Mumbai">Mumbai</option>
+          <option value="Delhi">Delhi</option>
+          <option value="Bengaluru">Bengaluru</option>
+        </select>
+
+        <label class="text-sm font-medium ml-2">Active Role:</label>
+        <select id="roleSelector" onchange="switchRole()" class="bg-gray-900 text-yellow-300 text-sm rounded px-3 py-1.5 font-bold border border-yellow-400">
+          <option value="customer">1. Customer (Order Food)</option>
+          <option value="restaurant">2. Restaurant Partner (Upload Menu)</option>
+          <option value="rider">3. Delivery Rider (Deliver Orders)</option>
+          <option value="admin">4. Super Admin (Control Room)</option>
+        </select>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- ROLE 2: RESTAURANT PARTNER PANEL (Upload Photo/Video to S3 + RDS) -->
+    <section id="restaurantPanel" class="hidden mb-8 bg-white p-6 rounded-xl shadow border-l-4 border-orange-500">
+      <h2 class="text-xl font-bold text-gray-900 mb-1">👨‍🍳 Restaurant Partner Dashboard — Add New Dish</h2>
+      <p class="text-sm text-gray-500 mb-4">Upload dish photo or short cooking video from your laptop (Stored in AWS S3, Metadata in RDS MySQL).</p>
+
+      <form id="dishForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <input type="text" id="dishName" placeholder="Dish Name (e.g. Pune Misal Pav)" required class="border p-2.5 rounded-lg" />
+        <input type="text" id="restaurantName" placeholder="Restaurant Name (e.g. Katakirr Kitchen)" required class="border p-2.5 rounded-lg" />
+        <select id="dishCity" class="border p-2.5 rounded-lg">
+          <option value="Pune">Pune</option>
+          <option value="Mumbai">Mumbai</option>
+          <option value="Delhi">Delhi</option>
+          <option value="Bengaluru">Bengaluru</option>
+        </select>
+        <input type="number" id="dishPrice" placeholder="Price in ₹ (e.g. 150)" required class="border p-2.5 rounded-lg" />
+        <div class="md:col-span-2">
+          <label class="block text-sm font-semibold mb-1">Select Food Image or Video from Laptop:</label>
+          <input type="file" id="dishMedia" accept="image/*,video/*" required class="w-full border p-2 rounded-lg bg-gray-50" />
+        </div>
+        <button type="submit" id="uploadBtn" class="md:col-span-2 bg-orange-600 hover:bg-orange-700 text-white font-bold py-2.5 rounded-lg transition">
+          🚀 Publish Dish to S3 & RDS MySQL
+        </button>
+      </form>
+    </section>
+
+    <!-- ROLE 1: CUSTOMER MENU GRID -->
+    <section id="customerPanel" class="mb-10">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl font-bold text-gray-900">🔥 Popular Dishes Across India</h2>
+        <input type="text" id="customerNameInput" value="Vikram (Pune)" placeholder="Your Name for Order" class="border px-3 py-1.5 rounded-lg text-sm bg-white" />
+      </div>
+      <div id="dishesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Dishes dynamically loaded here from RDS & S3 -->
+      </div>
+    </section>
+
+    <!-- LIVE ORDERS TRACKER (Visible to All Roles with Role-Specific Actions) -->
+    <section class="bg-white p-6 rounded-xl shadow">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-bold text-gray-900">📦 Live Pan-India Order Tracking (RDS MySQL)</h2>
+        <button onclick="loadData()" class="text-sm bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded font-medium">🔄 Refresh</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b bg-gray-100 text-sm text-gray-600">
+              <th class="p-3">Order ID</th>
+              <th class="p-3">Dish</th>
+              <th class="p-3">Customer</th>
+              <th class="p-3">City</th>
+              <th class="p-3">Amount</th>
+              <th class="p-3">Status</th>
+              <th class="p-3" id="actionHeader">Role Action</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTable" class="divide-y text-sm">
+            <!-- Orders dynamically loaded here -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function switchRole() {
+      const role = document.getElementById('roleSelector').value;
+      document.getElementById('restaurantPanel').classList.toggle('hidden', role !== 'restaurant' && role !== 'admin');
+      document.getElementById('customerPanel').classList.toggle('hidden', role === 'rider');
+      loadData();
+    }
+
+    async function loadData() {
+      const city = document.getElementById('cityFilter').value;
+      const role = document.getElementById('roleSelector').value;
+
+      // 1. Load Dishes
+      const dishRes = await fetch('/api/dishes');
+      const dishes = await dishRes.json();
+      const filteredDishes = city === 'All' ? dishes : dishes.filter(d => d.city === city);
+
+      const grid = document.getElementById('dishesGrid');
+      grid.innerHTML = filteredDishes.length === 0
+        ? '<p class="text-gray-500 col-span-3">No dishes uploaded yet. Switch to "2. Restaurant Partner" role above to upload food photos/videos!</p>'
+        : filteredDishes.map(d => `
+          <div class="bg-white rounded-xl shadow-sm border overflow-hidden flex flex-col justify-between">
+            <div>
+              ${d.media_type === 'video'
+                ? `<video src="${d.media_url}" controls class="w-full h-48 object-cover bg-black"></video>`
+                : `<img src="${d.media_url}" alt="${d.name}" class="w-full h-48 object-cover" />`
+              }
+              <div class="p-4">
+                <div class="flex justify-between items-start">
+                  <h3 class="font-bold text-lg text-gray-900">${d.name}</h3>
+                  <span class="bg-green-100 text-green-800 text-xs font-bold px-2 py-1 rounded">₹${d.price}</span>
+                </div>
+                <p class="text-sm text-gray-500 mt-1">🏨 ${d.restaurant} • 📍 ${d.city}</p>
+              </div>
+            </div>
+            <div class="p-4 pt-0">
+              <button onclick="placeOrder('${d.name}', '${d.city}', ${d.price})" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 rounded-lg text-sm">
+                Order Now
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+      // 2. Load Orders
+      const ordRes = await fetch('/api/orders');
+      const orders = await ordRes.json();
+      const filteredOrders = city === 'All' ? orders : orders.filter(o => o.city === city);
+
+      document.getElementById('ordersTable').innerHTML = filteredOrders.map(o => {
+        let actionBtn = '<span class="text-gray-400">View Only</span>';
+        if (role === 'restaurant' && o.status === 'Order Placed') {
+          actionBtn = `<button onclick="updateStatus(${o.id}, 'Preparing')" class="bg-blue-600 text-white px-2.5 py-1 rounded text-xs">Accept & Cook</button>`;
+        } else if (role === 'rider' && (o.status === 'Preparing' || o.status === 'Out for Delivery')) {
+          const next = o.status === 'Preparing' ? 'Out for Delivery' : 'Delivered';
+          actionBtn = `<button onclick="updateStatus(${o.id}, '${next}')" class="bg-purple-600 text-white px-2.5 py-1 rounded text-xs">Mark ${next}</button>`;
+        } else if (role === 'admin') {
+          actionBtn = `<button onclick="updateStatus(${o.id}, 'Delivered')" class="bg-gray-800 text-white px-2.5 py-1 rounded text-xs">Force Complete</button>`;
+        }
+
+        return `
+          <tr>
+            <td class="p-3 font-mono font-bold">#${o.id}</td>
+            <td class="p-3 font-semibold">${o.dish_name}</td>
+            <td class="p-3">${o.customer_name}</td>
+            <td class="p-3">${o.city}</td>
+            <td class="p-3 font-bold">₹${o.amount}</td>
+            <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-800">${o.status}</span></td>
+            <td class="p-3">${actionBtn}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('dishForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('uploadBtn');
+      btn.innerText = '⏳ Uploading Media to AWS S3...';
+      btn.disabled = true;
+
+      const formData = new FormData();
+      formData.append('name', document.getElementById('dishName').value);
+      formData.append('restaurant', document.getElementById('restaurantName').value);
+      formData.append('city', document.getElementById('dishCity').value);
+      formData.append('price', document.getElementById('dishPrice').value);
+      formData.append('media', document.getElementById('dishMedia').files[0]);
+
+      const res = await fetch('/api/dishes', { method: 'POST', body: formData });
+      if (res.ok) {
+        alert('Dish & Media successfully uploaded to S3 & saved in RDS!');
+        e.target.reset();
+        loadData();
+      } else {
+        const err = await res.json();
+        alert('Upload Error: ' + err.error);
+      }
+      btn.innerText = '🚀 Publish Dish to S3 & RDS MySQL';
+      btn.disabled = false;
+    });
+
+    async function placeOrder(dish_name, city, amount) {
+      const customer_name = document.getElementById('customerNameInput').value || 'Guest User';
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dish_name, customer_name, city, amount })
+      });
+      if (res.ok) {
+        alert('Order placed for ' + dish_name + '!');
+        loadData();
+      }
+    }
+
+    async function updateStatus(id, status) {
+      await fetch(`/api/orders/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      loadData();
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

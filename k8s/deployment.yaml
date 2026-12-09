@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foodi-ind-app
+  labels:
+    app: foodi-ind
+spec:
+  replicas: 2 # सुरुवातीला २ कंटेनर्स नेहमी चालू राहतील
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # नवीन कंटेनर रेडी झाल्याशिवाय जुना बंद होणार नाही (Zero Downtime)
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: foodi-ind
+  template:
+    metadata:
+      labels:
+        app: foodi-ind
+    spec:
+      containers:
+        - name: foodi-ind-container
+          image: <YOUR_AWS_ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/foodi-ind-repo:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: foodi-ind-config # आपण Step 1 मध्ये बनवलेली YAML फाईल इथे जोडली आहे!
+          env:
+            - name: DB_HOST
+              value: "<YOUR_RDS_ENDPOINT>"
+            - name: S3_BUCKET_NAME
+              value: "<YOUR_S3_BUCKET_NAME>"
+            - name: DB_SECRET_NAME
+              value: "<YOUR_DB_SECRET_NAME>"
+          resources:
+            requests:
+              cpu: "200m" # प्रत्येक कंटेनरला किमान 0.2 vCPU आणि 256MB RAM राखीव
+              memory: "256Mi"
+            limits:
+              cpu: "500m" # जास्तीत जास्त 0.5 vCPU (याच्या 70% वर गेल्यावर Auto-Scaling होईल)
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 5

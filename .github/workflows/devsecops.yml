@@ -1,0 +1,88 @@
+name: Foodi Ind - DevSecOps CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, dev, 'feature/**' ]
+  pull_request:
+    branches: [ main, dev ]
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: foodi-ind-repo
+
+jobs:
+  # JOB 1: Terraform Code Quality & IaC Security Scan
+  terraform-security-check:
+    name: Terraform Validate & Trivy IaC Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Format & Validate
+        working-directory: ./terraform
+        run: |
+          terraform init -backend=false
+          terraform fmt -check
+          terraform validate
+
+      - name: Run Trivy Vulnerability Scanner on Terraform (IaC)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'config'
+          scan-ref: './terraform'
+          format: 'table'
+          exit-code: '1' # HIGH किंवा CRITICAL एरर आल्यास पाईपलाईन फेल होईल!
+          severity: 'HIGH,CRITICAL'
+
+  # JOB 2: Docker Build & Container Security Scan
+  docker-build-and-scan:
+    name: Docker Build & Trivy Container Scan
+    runs-on: ubuntu-latest
+    needs: terraform-security-check # Job 1 पास झाल्यावरच हा जॉब चालेल
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build Docker Image
+        run: docker build -t foodi-ind-app:${{ github.sha }} ./app
+
+      - name: Run Trivy Scanner on Dockerfile & Image
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'config'
+          scan-ref: './app'
+          format: 'table'
+          exit-code: '1' # Dockerfile मध्ये root युजर असल्यास इथे फेल होईल!
+          severity: 'HIGH,CRITICAL'
+
+  # JOB 3: Push to Amazon ECR (फक्त main ब्रँचवर मर्ज झाल्यावर)
+  push-to-ecr:
+    name: Push Production Image to ECR
+    runs-on: ubuntu-latest
+    needs: docker-build-and-scan
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, Tag & Push Image to Amazon ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:latest ./app
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest

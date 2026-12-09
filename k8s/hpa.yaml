@@ -1,0 +1,18 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: foodi-ind-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: foodi-ind-app # कोणत्या Deployment चे कंटेनर्स वाढवायचे त्याचे नाव
+  minReplicas: 2       # किमान २ कंटेनर्स नेहमी चालू राहतील
+  maxReplicas: 10      # दिवाळी/पीक-अवर लोड वाढल्यास कमाल १० कंटेनर्स होतील
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70 # CPU वापर 70% पेक्षा जास्त झाल्यावर नवीन Pod तयार होईल

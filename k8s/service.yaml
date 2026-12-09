@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: foodi-ind-service
+  labels:
+    app: foodi-ind
+spec:
+  type: LoadBalancer
+  selector:
+    app: foodi-ind # deployment.yaml मधील लेबलशी मॅच होऊन ट्रॅफिक त्या Pods कडे पाठवेल
+  ports:
+    - protocol: TCP
+      port: 80        # युजर ब्राउझरवर पोर्ट 80 वर येईल
+      targetPort: 3000 # कंटेनरमध्ये Node.js ॲप पोर्ट 3000 वर चालेल

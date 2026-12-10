@@ -43,7 +43,7 @@ resource "aws_eks_cluster" "foodi_eks" {
 
   encryption_config {
     provider {
-      key_arm = aws_kms_key.eks_kms.arn
+      key_arn = aws_kms_key.eks_kms.arn
     }
     resources = ["secrets"]
   }

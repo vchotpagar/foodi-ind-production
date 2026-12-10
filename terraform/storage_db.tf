@@ -24,6 +24,24 @@ resource "aws_s3_bucket_public_access_block" "media_bucket_access" {
   restrict_public_buckets = true
 }
 
+# S3 Bucket एन्क्रिप्शनसाठी स्वतंत्र Customer Managed KMS Key (AWS-0132 Fix)
+resource "aws_kms_key" "s3_kms" {
+  description             = "KMS key for Foodi Ind S3 Food Media Encryption"
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "media_bucket_encryption" {
+  bucket = aws_s3_bucket.food_media_bucket.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      kms_master_key_id = aws_kms_key.s3_kms.arn
+      sse_algorithm     = "aws:kms"
+    }
+  }
+}
+
 # ब्राउझरवरून S3 मधील इमेज/व्हिडिओ दाखवण्यासाठी CORS नियम
 resource "aws_s3_bucket_cors_configuration" "media_bucket_cors" {
   bucket = aws_s3_bucket.food_media_bucket.id

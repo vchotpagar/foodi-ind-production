@@ -110,12 +110,12 @@ resource "aws_security_group" "rds_db_sg" {
   vpc_id      = aws_vpc.foodi_vpc.id
 
   ingress {
-    description     = "MySQL access from EKS Containers"
-    from_port       = 3306
-    to_port         = 3306
-    protocol        = "tcp"
+    description = "MySQL access from EKS Containers"
+    from_port   = 3306
+    to_port     = 3306
+    protocol    = "tcp"
     security_groups = [aws_security_group.eks_app_sg.id,
-      aws_eks_cluster.foodi_eks.vpc_config[0].cluster_security_group_id]
+    aws_eks_cluster.foodi_eks.vpc_config[0].cluster_security_group_id]
   }
 
   ingress {

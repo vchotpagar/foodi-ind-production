@@ -18,7 +18,6 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 let dbPool;
 
-// 1. AWS Secrets Manager मधून MySQL पासवर्ड घेऊन Database कनेक्ट करणे
 async function initDatabase() {
   try {
     let dbUser = process.env.DB_USER || 'admin';
@@ -44,7 +43,6 @@ async function initDatabase() {
       connectionLimit: 10
     });
 
-    // आवश्यक टेबल्स आपोआप तयार करणे
     await dbPool.query(`
       CREATE TABLE IF NOT EXISTS dishes (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -54,6 +52,7 @@ async function initDatabase() {
         price DECIMAL(10,2) NOT NULL,
         media_key VARCHAR(255) NOT NULL,
         media_type VARCHAR(20) NOT NULL,
+        is_available BOOLEAN DEFAULT TRUE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
@@ -61,26 +60,42 @@ async function initDatabase() {
     await dbPool.query(`
       CREATE TABLE IF NOT EXISTS orders (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        dish_name VARCHAR(100) NOT NULL,
+        order_code VARCHAR(30) DEFAULT 'ORD-1001',
+        dish_name TEXT NOT NULL,
         customer_name VARCHAR(100) NOT NULL,
+        address TEXT,
         city VARCHAR(50) NOT NULL,
+        payment_method VARCHAR(50) DEFAULT 'UPI',
         amount DECIMAL(10,2) NOT NULL,
-        status VARCHAR(50) DEFAULT 'Order Placed',
+        status VARCHAR(80) DEFAULT 'Order Placed',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
-    console.log('Connected to RDS MySQL & Tables Verified!');
+
+    // जुने टेबल्स असल्यास नवीन कॉलम्स सुरक्षितपणे जोडणे
+    const alterQueries = [
+      "ALTER TABLE dishes ADD COLUMN is_available BOOLEAN DEFAULT TRUE",
+      "ALTER TABLE orders ADD COLUMN order_code VARCHAR(30) DEFAULT 'ORD-1001'",
+      "ALTER TABLE orders ADD COLUMN address TEXT",
+      "ALTER TABLE orders ADD COLUMN payment_method VARCHAR(50) DEFAULT 'UPI'",
+      "ALTER TABLE orders MODIFY COLUMN dish_name TEXT NOT NULL",
+      "ALTER TABLE orders MODIFY COLUMN status VARCHAR(80) DEFAULT 'Order Placed'"
+    ];
+    for (const q of alterQueries) {
+      try { await dbPool.query(q); } catch (e) { /* कॉलम आधीच असल्यास दुर्लक्ष करा */ }
+    }
+
+    console.log('Connected to RDS MySQL & Production Tables Verified!');
   } catch (err) {
     console.error('Database Init Error:', err.message);
   }
 }
 
-// 2. Kubernetes Readiness/Liveness Probe साठी Health Check
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'UP', service: 'Foodi Ind Production API' });
 });
 
-// 3. सर्व डिशेस आणि त्यांचे S3 फोटो/व्हिडिओ URL आणणे
+// सर्व डिशेस आणि S3 Pre-Signed URLs आणणे
 app.get('/api/dishes', async (req, res) => {
   try {
     if (!dbPool) return res.json([]);
@@ -99,7 +114,7 @@ app.get('/api/dishes', async (req, res) => {
   }
 });
 
-// 4. Restaurant Partner Role: लॅपटॉपवरून फोटो/व्हिडिओ S3 वर अपलोड करून RDS मध्ये सेव्ह करणे
+// नवीन डिश आणि फोटो/व्हिडिओ S3 + RDS मध्ये अपलोड करणे
 app.post('/api/dishes', upload.single('media'), async (req, res) => {
   try {
     const { name, restaurant, city, price } = req.body;
@@ -120,7 +135,7 @@ app.post('/api/dishes', upload.single('media'), async (req, res) => {
     );
 
     await dbPool.query(
-      'INSERT INTO dishes (name, restaurant, city, price, media_key, media_type) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO dishes (name, restaurant, city, price, media_key, media_type, is_available) VALUES (?, ?, ?, ?, ?, ?, TRUE)',
       [name, restaurant, city, price, mediaKey, mediaType]
     );
 
@@ -130,21 +145,33 @@ app.post('/api/dishes', upload.single('media'), async (req, res) => {
   }
 });
 
-// 5. Customer Role: नवीन ऑर्डर टाकणे
-app.post('/api/orders', async (req, res) => {
+// Super User: डिश Available / Not Available टॉगल करणे
+app.put('/api/dishes/:id/availability', async (req, res) => {
   try {
-    const { dish_name, customer_name, city, amount } = req.body;
-    await dbPool.query(
-      'INSERT INTO orders (dish_name, customer_name, city, amount) VALUES (?, ?, ?, ?)',
-      [dish_name, customer_name, city, amount]
-    );
-    res.status(201).json({ message: 'Order Placed Successfully!' });
+    const { is_available } = req.body;
+    await dbPool.query('UPDATE dishes SET is_available = ? WHERE id = ?', [is_available ? 1 : 0, req.params.id]);
+    res.json({ message: 'Dish availability updated!' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// 6. सर्व ऑर्डर्स पाहणे (Customer, Restaurant, Rider, Admin साठी)
+// Customer: Multiple Items + Payment Method सह नवीन ऑर्डर टाकणे
+app.post('/api/orders', async (req, res) => {
+  try {
+    const { items_summary, customer_name, address, city, payment_method, amount } = req.body;
+    const orderCode = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
+    await dbPool.query(
+      'INSERT INTO orders (order_code, dish_name, customer_name, address, city, payment_method, amount, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [orderCode, items_summary, customer_name, address || 'Pune, MH', city || 'Pune', payment_method || 'UPI', amount, 'Order Placed (Paid)']
+    );
+    res.status(201).json({ message: 'Order Placed Successfully!', order_code: orderCode });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// सर्व ऑर्डर्स आणणे
 app.get('/api/orders', async (req, res) => {
   try {
     if (!dbPool) return res.json([]);
@@ -155,7 +182,7 @@ app.get('/api/orders', async (req, res) => {
   }
 });
 
-// 7. Restaurant / Rider / Admin Role: ऑर्डरचे स्टेटस बदलणे
+// Super User: ऑर्डर स्टेटस अपडेट करणे (Accept / Out for Delivery / Delivered / Not Available)
 app.put('/api/orders/:id/status', async (req, res) => {
   try {
     const { status } = req.body;

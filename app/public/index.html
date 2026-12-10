@@ -3,228 +3,565 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Foodi Ind | Pan-India Food Delivery</title>
+  <title>Foodi Ind — Live Food Delivery & Restaurant Console</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+    .glass-nav { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(12px); }
+  </style>
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans">
+<body class="text-slate-800 pb-28">
 
-  <!-- Top Production Navbar with RBAC Role Switcher -->
-  <nav class="bg-orange-600 text-white shadow-md sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+  <!-- Top Navbar -->
+  <nav class="glass-nav sticky top-0 z-40 border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <span class="text-2xl font-extrabold tracking-tight">🍔 Foodi Ind</span>
-        <span class="bg-orange-800 text-xs px-2 py-1 rounded uppercase tracking-wider">Pan-India Prod</span>
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-white font-extrabold text-xl shadow-md">F</div>
+        <div>
+          <span class="text-xl font-extrabold tracking-tight text-slate-900">Foodi<span class="text-orange-600">Ind</span></span>
+          <span class="hidden sm:inline-block ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">● EKS + RDS + S3 LIVE</span>
+        </div>
       </div>
 
-      <div class="flex items-center gap-3">
-        <label class="text-sm font-medium">City:</label>
-        <select id="cityFilter" onchange="loadData()" class="bg-white text-gray-800 text-sm rounded px-2 py-1 font-semibold">
-          <option value="All">All India</option>
-          <option value="Pune">Pune</option>
-          <option value="Mumbai">Mumbai</option>
-          <option value="Delhi">Delhi</option>
-          <option value="Bengaluru">Bengaluru</option>
-        </select>
-
-        <label class="text-sm font-medium ml-2">Active Role:</label>
-        <select id="roleSelector" onchange="switchRole()" class="bg-gray-900 text-yellow-300 text-sm rounded px-3 py-1.5 font-bold border border-yellow-400">
-          <option value="customer">1. Customer (Order Food)</option>
-          <option value="restaurant">2. Restaurant Partner (Upload Menu)</option>
-          <option value="rider">3. Delivery Rider (Deliver Orders)</option>
-          <option value="admin">4. Super Admin (Control Room)</option>
-        </select>
+      <!-- Mode Switcher: Customer vs Super User -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="btn-customer-tab" onclick="switchMode('customer')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition bg-orange-600 text-white shadow-sm">
+          🍔 Customer App
+        </button>
+        <button id="btn-admin-tab" onclick="switchMode('admin')" class="px-4 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900">
+          👑 Super User / Partner
+        </button>
       </div>
     </div>
   </nav>
 
-  <main class="max-w-7xl mx-auto px-4 py-6">
-
-    <!-- ROLE 2: RESTAURANT PARTNER PANEL (Upload Photo/Video to S3 + RDS) -->
-    <section id="restaurantPanel" class="hidden mb-8 bg-white p-6 rounded-xl shadow border-l-4 border-orange-500">
-      <h2 class="text-xl font-bold text-gray-900 mb-1">👨‍🍳 Restaurant Partner Dashboard — Add New Dish</h2>
-      <p class="text-sm text-gray-500 mb-4">Upload dish photo or short cooking video from your laptop (Stored in AWS S3, Metadata in RDS MySQL).</p>
-
-      <form id="dishForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <input type="text" id="dishName" placeholder="Dish Name (e.g. Pune Misal Pav)" required class="border p-2.5 rounded-lg" />
-        <input type="text" id="restaurantName" placeholder="Restaurant Name (e.g. Katakirr Kitchen)" required class="border p-2.5 rounded-lg" />
-        <select id="dishCity" class="border p-2.5 rounded-lg">
-          <option value="Pune">Pune</option>
-          <option value="Mumbai">Mumbai</option>
-          <option value="Delhi">Delhi</option>
-          <option value="Bengaluru">Bengaluru</option>
-        </select>
-        <input type="number" id="dishPrice" placeholder="Price in ₹ (e.g. 150)" required class="border p-2.5 rounded-lg" />
-        <div class="md:col-span-2">
-          <label class="block text-sm font-semibold mb-1">Select Food Image or Video from Laptop:</label>
-          <input type="file" id="dishMedia" accept="image/*,video/*" required class="w-full border p-2 rounded-lg bg-gray-50" />
-        </div>
-        <button type="submit" id="uploadBtn" class="md:col-span-2 bg-orange-600 hover:bg-orange-700 text-white font-bold py-2.5 rounded-lg transition">
-          🚀 Publish Dish to S3 & RDS MySQL
+  <!-- ==================== CUSTOMER VIEW ==================== -->
+  <main id="view-customer" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+    
+    <!-- Hero Banner -->
+    <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-orange-950 text-white p-6 sm:p-8 mb-8 shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-orange-400">Superfast Cloud Kitchen Delivery</span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold mt-1">Craving something delicious? Order now!</h1>
+        <p class="text-slate-300 text-sm mt-1">Select multiple dishes, pay securely via UPI / Card / COD, and track live kitchen status.</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="scrollToOrders()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold border border-white/20 transition">
+          📦 Track My Orders (<span id="customer-order-count">0</span>)
         </button>
-      </form>
-    </section>
+      </div>
+    </div>
 
-    <!-- ROLE 1: CUSTOMER MENU GRID -->
-    <section id="customerPanel" class="mb-10">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-2xl font-bold text-gray-900">🔥 Popular Dishes Across India</h2>
-        <input type="text" id="customerNameInput" value="Vikram (Pune)" placeholder="Your Name for Order" class="border px-3 py-1.5 rounded-lg text-sm bg-white" />
-      </div>
-      <div id="dishesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <!-- Dishes dynamically loaded here from RDS & S3 -->
-      </div>
-    </section>
+    <!-- Menu Grid -->
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-extrabold text-slate-900">Recommended Dishes</h2>
+      <span id="dish-count-badge" class="text-xs font-semibold text-slate-500">Loading menu...</span>
+    </div>
 
-    <!-- LIVE ORDERS TRACKER (Visible to All Roles with Role-Specific Actions) -->
-    <section class="bg-white p-6 rounded-xl shadow">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-xl font-bold text-gray-900">📦 Live Pan-India Order Tracking (RDS MySQL)</h2>
-        <button onclick="loadData()" class="text-sm bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded font-medium">🔄 Refresh</button>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="border-b bg-gray-100 text-sm text-gray-600">
-              <th class="p-3">Order ID</th>
-              <th class="p-3">Dish</th>
-              <th class="p-3">Customer</th>
-              <th class="p-3">City</th>
-              <th class="p-3">Amount</th>
-              <th class="p-3">Status</th>
-              <th class="p-3" id="actionHeader">Role Action</th>
-            </tr>
-          </thead>
-          <tbody id="ordersTable" class="divide-y text-sm">
-            <!-- Orders dynamically loaded here -->
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <div id="customer-menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+      <!-- Dishes injected here -->
+    </div>
 
+    <!-- Live Order Tracking Section -->
+    <div id="customer-orders-section" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-extrabold text-slate-900">🛵 Live Order Tracking</h2>
+        <button onclick="loadAllData()" class="text-xs font-bold text-orange-600 hover:underline">↻ Refresh Status</button>
+      </div>
+      <div id="customer-orders-list" class="space-y-4">
+        <p class="text-sm text-slate-500">No orders placed yet. Add items to cart to place your first order!</p>
+      </div>
+    </div>
   </main>
 
-  <script>
-    function switchRole() {
-      const role = document.getElementById('roleSelector').value;
-      document.getElementById('restaurantPanel').classList.toggle('hidden', role !== 'restaurant' && role !== 'admin');
-      document.getElementById('customerPanel').classList.toggle('hidden', role === 'rider');
-      loadData();
-    }
-
-    async function loadData() {
-      const city = document.getElementById('cityFilter').value;
-      const role = document.getElementById('roleSelector').value;
-
-      // 1. Load Dishes
-      const dishRes = await fetch('/api/dishes');
-      const dishes = await dishRes.json();
-      const filteredDishes = city === 'All' ? dishes : dishes.filter(d => d.city === city);
-
-      const grid = document.getElementById('dishesGrid');
-      grid.innerHTML = filteredDishes.length === 0
-        ? '<p class="text-gray-500 col-span-3">No dishes uploaded yet. Switch to "2. Restaurant Partner" role above to upload food photos/videos!</p>'
-        : filteredDishes.map(d => `
-          <div class="bg-white rounded-xl shadow-sm border overflow-hidden flex flex-col justify-between">
+  <!-- ==================== SUPER USER / PARTNER VIEW ==================== -->
+  <main id="view-admin" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- Left: Add New Dish Form -->
+      <div class="lg:col-span-1">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm sticky top-24">
+          <h2 class="text-lg font-extrabold text-slate-900 mb-1">➕ Add New Dish (S3 + RDS)</h2>
+          <p class="text-xs text-slate-500 mb-4">Upload custom food photo directly to encrypted AWS S3 bucket.</p>
+          
+          <form id="add-dish-form" class="space-y-3">
             <div>
-              ${d.media_type === 'video'
-                ? `<video src="${d.media_url}" controls class="w-full h-48 object-cover bg-black"></video>`
-                : `<img src="${d.media_url}" alt="${d.name}" class="w-full h-48 object-cover" />`
-              }
-              <div class="p-4">
-                <div class="flex justify-between items-start">
-                  <h3 class="font-bold text-lg text-gray-900">${d.name}</h3>
-                  <span class="bg-green-100 text-green-800 text-xs font-bold px-2 py-1 rounded">₹${d.price}</span>
-                </div>
-                <p class="text-sm text-gray-500 mt-1">🏨 ${d.restaurant} • 📍 ${d.city}</p>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Dish Name</label>
+              <input type="text" name="name" required placeholder="e.g. Kolhapuri Misal Pav" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Restaurant Name</label>
+              <input type="text" name="restaurant" required placeholder="e.g. Hotel Sai Palace" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">City</label>
+                <input type="text" name="city" required value="Pune" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Price (₹)</label>
+                <input type="number" name="price" required placeholder="150" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500" />
               </div>
             </div>
-            <div class="p-4 pt-0">
-              <button onclick="placeOrder('${d.name}', '${d.city}', ${d.price})" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 rounded-lg text-sm">
-                Order Now
-              </button>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Dish Photo / Video</label>
+              <input type="file" name="media" accept="image/*,video/*" required class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100" />
             </div>
+            <button type="submit" id="upload-btn" class="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm shadow-md transition">
+              Upload to S3 & Publish
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right: Manage Incoming Orders & Stock Availability -->
+      <div class="lg:col-span-2 space-y-8">
+        
+        <!-- Live Incoming Orders Control -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">🔔 Live Customer Orders (Super User Control)</h2>
+              <p class="text-xs text-slate-500">Accept orders, dispatch riders, or mark items as Not Available.</p>
+            </div>
+            <button onclick="loadAllData()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">↻ Refresh</button>
           </div>
-        `).join('');
+          <div id="admin-orders-list" class="space-y-4">
+            <p class="text-sm text-slate-500">No incoming orders yet.</p>
+          </div>
+        </div>
 
-      // 2. Load Orders
-      const ordRes = await fetch('/api/orders');
-      const orders = await ordRes.json();
-      const filteredOrders = city === 'All' ? orders : orders.filter(o => o.city === city);
+        <!-- Menu Stock Management -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h2 class="text-lg font-extrabold text-slate-900 mb-1">📋 Menu Availability Manager</h2>
+          <p class="text-xs text-slate-500 mb-4">Toggle dishes between Available and Out of Stock (Not Available) in real-time.</p>
+          <div id="admin-dishes-list" class="divide-y divide-slate-100">
+            <!-- Admin dish rows -->
+          </div>
+        </div>
 
-      document.getElementById('ordersTable').innerHTML = filteredOrders.map(o => {
-        let actionBtn = '<span class="text-gray-400">View Only</span>';
-        if (role === 'restaurant' && o.status === 'Order Placed') {
-          actionBtn = `<button onclick="updateStatus(${o.id}, 'Preparing')" class="bg-blue-600 text-white px-2.5 py-1 rounded text-xs">Accept & Cook</button>`;
-        } else if (role === 'rider' && (o.status === 'Preparing' || o.status === 'Out for Delivery')) {
-          const next = o.status === 'Preparing' ? 'Out for Delivery' : 'Delivered';
-          actionBtn = `<button onclick="updateStatus(${o.id}, '${next}')" class="bg-purple-600 text-white px-2.5 py-1 rounded text-xs">Mark ${next}</button>`;
-        } else if (role === 'admin') {
-          actionBtn = `<button onclick="updateStatus(${o.id}, 'Delivered')" class="bg-gray-800 text-white px-2.5 py-1 rounded text-xs">Force Complete</button>`;
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== FLOATING CART BAR (Swiggy/Zomato Style) ==================== -->
+  <div id="floating-cart-bar" class="hidden fixed bottom-4 inset-x-0 z-40 px-4">
+    <div class="max-w-3xl mx-auto bg-emerald-600 text-white rounded-2xl px-6 py-4 shadow-2xl flex items-center justify-between">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-wider text-emerald-100"><span id="cart-total-items">0</span> ITEMS ADDED</p>
+        <p class="text-lg font-extrabold">₹<span id="cart-subtotal">0</span> <span class="text-xs font-normal text-emerald-100">+ taxes</span></p>
+      </div>
+      <button onclick="openCheckoutModal()" class="px-6 py-2.5 rounded-xl bg-white text-emerald-700 font-extrabold text-sm shadow hover:bg-emerald-50 transition flex items-center gap-2">
+        Proceed to Pay & Checkout ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== CHECKOUT & PAYMENT MODAL ==================== -->
+  <div id="checkout-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+        <h3 class="text-xl font-extrabold text-slate-900">🛒 Checkout & Payment</h3>
+        <button onclick="closeCheckoutModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+
+      <!-- Selected Items Summary -->
+      <div id="checkout-items-list" class="space-y-2 mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200 text-sm"></div>
+
+      <!-- Bill Details -->
+      <div class="space-y-1 text-sm border-b border-slate-200 pb-4 mb-4">
+        <div class="flex justify-between text-slate-600"><span>Item Total</span><span>₹<span id="bill-item-total">0</span></span></div>
+        <div class="flex justify-between text-slate-600"><span>Delivery Partner Fee</span><span>₹30.00</span></div>
+        <div class="flex justify-between text-slate-600"><span>GST & Restaurant Charges (5%)</span><span>₹<span id="bill-gst">0</span></span></div>
+        <div class="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
+          <span>To Pay</span><span class="text-orange-600">₹<span id="bill-grand-total">0</span></span>
+        </div>
+      </div>
+
+      <!-- Customer Details & Payment Gateway -->
+      <form id="checkout-form" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Your Name</label>
+            <input type="text" id="cust-name" required placeholder="e.g. Vinayak" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">City</label>
+            <input type="text" id="cust-city" required value="Pune" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Delivery Address</label>
+          <input type="text" id="cust-address" required placeholder="Flat No, Society, Wagholi, Pune" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+
+        <!-- Payment Options -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-2">Select Payment Method</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer border rounded-xl p-2.5 text-center text-xs font-bold has-[:checked]:border-orange-600 has-[:checked]:bg-orange-50 has-[:checked]:text-orange-700">
+              <input type="radio" name="payment_method" value="UPI (GPay / PhonePe)" checked class="hidden" />
+              📱 UPI / QR
+            </label>
+            <label class="cursor-pointer border rounded-xl p-2.5 text-center text-xs font-bold has-[:checked]:border-orange-600 has-[:checked]:bg-orange-50 has-[:checked]:text-orange-700">
+              <input type="radio" name="payment_method" value="Credit / Debit Card" class="hidden" />
+              💳 Card
+            </label>
+            <label class="cursor-pointer border rounded-xl p-2.5 text-center text-xs font-bold has-[:checked]:border-orange-600 has-[:checked]:bg-orange-50 has-[:checked]:text-orange-700">
+              <input type="radio" name="payment_method" value="Cash on Delivery (COD)" class="hidden" />
+              💵 Cash (COD)
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" id="pay-now-btn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700 text-white font-extrabold text-sm shadow-lg transition">
+          Pay & Place Order Now
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let allDishes = [];
+    let allOrders = [];
+    let cart = {}; // { dishId: quantity }
+
+    function switchMode(mode) {
+      const custView = document.getElementById('view-customer');
+      const adminView = document.getElementById('view-admin');
+      const btnCust = document.getElementById('btn-customer-tab');
+      const btnAdmin = document.getElementById('btn-admin-tab');
+
+      if (mode === 'customer') {
+        custView.classList.remove('hidden');
+        adminView.classList.add('hidden');
+        btnCust.className = 'px-4 py-1.5 rounded-lg text-sm font-bold transition bg-orange-600 text-white shadow-sm';
+        btnAdmin.className = 'px-4 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      } else {
+        custView.classList.add('hidden');
+        adminView.classList.remove('hidden');
+        btnAdmin.className = 'px-4 py-1.5 rounded-lg text-sm font-bold transition bg-slate-900 text-white shadow-sm';
+        btnCust.className = 'px-4 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      }
+      updateCartUI();
+    }
+
+    function scrollToOrders() {
+      document.getElementById('customer-orders-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function loadAllData() {
+      try {
+        const [dishRes, orderRes] = await Promise.all([
+          fetch('/api/dishes'),
+          fetch('/api/orders')
+        ]);
+        allDishes = await dishRes.json();
+        allOrders = await orderRes.json();
+        renderCustomerMenu();
+        renderAdminDishes();
+        renderOrders();
+        updateCartUI();
+      } catch (e) {
+        console.error('Error loading data:', e);
+      }
+    }
+
+    function renderCustomerMenu() {
+      const grid = document.getElementById('customer-menu-grid');
+      document.getElementById('dish-count-badge').innerText = `${allDishes.length} items available`;
+
+      if (allDishes.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl border border-dashed border-slate-300 text-center text-slate-500">No dishes uploaded yet. Switch to <b>Super User / Partner</b> tab to upload your first dish!</div>`;
+        return;
+      }
+
+      grid.innerHTML = allDishes.map(dish => {
+        const isAvail = dish.is_available === 1 || dish.is_available === true;
+        const qty = cart[dish.id] || 0;
+        const mediaHtml = dish.media_type === 'video'
+          ? `<video src="${dish.media_url}" class="w-full h-48 object-cover ${!isAvail ? 'grayscale opacity-60' : ''}" controls></video>`
+          : `<img src="${dish.media_url}" alt="${dish.name}" class="w-full h-48 object-cover ${!isAvail ? 'grayscale opacity-60' : ''}" />`;
+
+        let actionBtn = '';
+        if (!isAvail) {
+          actionBtn = `<span class="px-3 py-1.5 rounded-xl bg-red-100 text-red-700 text-xs font-extrabold">Not Available</span>`;
+        } else if (qty === 0) {
+          actionBtn = `<button onclick="changeQty(${dish.id}, 1)" class="px-5 py-1.5 rounded-xl bg-white border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-600 hover:text-white font-extrabold text-sm shadow-sm transition">ADD +</button>`;
+        } else {
+          actionBtn = `
+            <div class="flex items-center bg-emerald-600 text-white rounded-xl overflow-hidden shadow-sm">
+              <button onclick="changeQty(${dish.id}, -1)" class="px-3 py-1.5 font-extrabold hover:bg-emerald-700">−</button>
+              <span class="px-3 py-1.5 font-extrabold text-sm">${qty}</span>
+              <button onclick="changeQty(${dish.id}, 1)" class="px-3 py-1.5 font-extrabold hover:bg-emerald-700">+</button>
+            </div>`;
         }
 
         return `
-          <tr>
-            <td class="p-3 font-mono font-bold">#${o.id}</td>
-            <td class="p-3 font-semibold">${o.dish_name}</td>
-            <td class="p-3">${o.customer_name}</td>
-            <td class="p-3">${o.city}</td>
-            <td class="p-3 font-bold">₹${o.amount}</td>
-            <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-800">${o.status}</span></td>
-            <td class="p-3">${actionBtn}</td>
-          </tr>
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
+            <div class="relative">
+              ${mediaHtml}
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-xs font-bold backdrop-blur-sm">📍 ${dish.city}</span>
+              ${!isAvail ? '<span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-extrabold">OUT OF STOCK</span>' : ''}
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between">
+              <div>
+                <p class="text-xs font-bold text-orange-600 uppercase tracking-wide">${dish.restaurant}</p>
+                <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">${dish.name}</h3>
+              </div>
+              <div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+                <span class="text-lg font-extrabold text-slate-900">₹${dish.price}</span>
+                ${actionBtn}
+              </div>
+            </div>
+          </div>
         `;
       }).join('');
     }
 
-    document.getElementById('dishForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById('uploadBtn');
-      btn.innerText = '⏳ Uploading Media to AWS S3...';
-      btn.disabled = true;
-
-      const formData = new FormData();
-      formData.append('name', document.getElementById('dishName').value);
-      formData.append('restaurant', document.getElementById('restaurantName').value);
-      formData.append('city', document.getElementById('dishCity').value);
-      formData.append('price', document.getElementById('dishPrice').value);
-      formData.append('media', document.getElementById('dishMedia').files[0]);
-
-      const res = await fetch('/api/dishes', { method: 'POST', body: formData });
-      if (res.ok) {
-        alert('Dish & Media successfully uploaded to S3 & saved in RDS!');
-        e.target.reset();
-        loadData();
+    function changeQty(dishId, delta) {
+      const current = cart[dishId] || 0;
+      const next = current + delta;
+      if (next <= 0) {
+        delete cart[dishId];
       } else {
-        const err = await res.json();
-        alert('Upload Error: ' + err.error);
+        cart[dishId] = next;
       }
-      btn.innerText = '🚀 Publish Dish to S3 & RDS MySQL';
-      btn.disabled = false;
+      renderCustomerMenu();
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      const isCustomer = !document.getElementById('view-customer').classList.contains('hidden');
+      const bar = document.getElementById('floating-cart-bar');
+      let totalItems = 0;
+      let subtotal = 0;
+
+      for (const [id, qty] of Object.entries(cart)) {
+        const dish = allDishes.find(d => d.id == id);
+        if (dish && (dish.is_available === 1 || dish.is_available === true)) {
+          totalItems += qty;
+          subtotal += parseFloat(dish.price) * qty;
+        }
+      }
+
+      if (isCustomer && totalItems > 0) {
+        bar.classList.remove('hidden');
+        document.getElementById('cart-total-items').innerText = totalItems;
+        document.getElementById('cart-subtotal').innerText = subtotal.toFixed(2);
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function openCheckoutModal() {
+      const itemsContainer = document.getElementById('checkout-items-list');
+      let subtotal = 0;
+      let html = '';
+
+      for (const [id, qty] of Object.entries(cart)) {
+        const dish = allDishes.find(d => d.id == id);
+        if (dish) {
+          const lineTotal = parseFloat(dish.price) * qty;
+          subtotal += lineTotal;
+          html += `<div class="flex justify-between font-semibold text-slate-800"><span>${dish.name} × ${qty}</span><span>₹${lineTotal.toFixed(2)}</span></div>`;
+        }
+      }
+
+      const gst = subtotal * 0.05;
+      const grandTotal = subtotal + 30 + gst;
+
+      itemsContainer.innerHTML = html;
+      document.getElementById('bill-item-total').innerText = subtotal.toFixed(2);
+      document.getElementById('bill-gst').innerText = gst.toFixed(2);
+      document.getElementById('bill-grand-total').innerText = grandTotal.toFixed(2);
+      document.getElementById('checkout-modal').classList.remove('hidden');
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById('checkout-modal').classList.add('hidden');
+    }
+
+    document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('pay-now-btn');
+      btn.disabled = true;
+      btn.innerText = 'Processing Payment...';
+
+      const summaryParts = [];
+      for (const [id, qty] of Object.entries(cart)) {
+        const dish = allDishes.find(d => d.id == id);
+        if (dish) summaryParts.push(`${dish.name} (x${qty})`);
+      }
+
+      const payload = {
+        items_summary: summaryParts.join(', '),
+        customer_name: document.getElementById('cust-name').value,
+        city: document.getElementById('cust-city').value,
+        address: document.getElementById('cust-address').value,
+        payment_method: document.querySelector('input[name="payment_method"]:checked').value,
+        amount: parseFloat(document.getElementById('bill-grand-total').innerText)
+      };
+
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok) {
+          cart = {};
+          closeCheckoutModal();
+          await loadAllData();
+          alert(`🎉 Payment Successful! Order ${data.order_code} placed. Track status below!`);
+          scrollToOrders();
+        } else {
+          alert('Order failed: ' + data.error);
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Pay & Place Order Now';
+      }
     });
 
-    async function placeOrder(dish_name, city, amount) {
-      const customer_name = document.getElementById('customerNameInput').value || 'Guest User';
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dish_name, customer_name, city, amount })
-      });
-      if (res.ok) {
-        alert('Order placed for ' + dish_name + '!');
-        loadData();
+    function getStatusBadge(status) {
+      if (status.includes('Not Available') || status.includes('Rejected')) {
+        return `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-700">❌ ${status}</span>`;
       }
+      if (status.includes('Delivered')) {
+        return `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700">✅ ${status}</span>`;
+      }
+      if (status.includes('Out for Delivery')) {
+        return `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700">🛵 ${status}</span>`;
+      }
+      if (status.includes('Accepted')) {
+        return `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">👨‍🍳 ${status}</span>`;
+      }
+      return `<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700">🆕 ${status}</span>`;
     }
 
-    async function updateStatus(id, status) {
-      await fetch(`/api/orders/${id}/status`, {
+    function renderOrders() {
+      document.getElementById('customer-order-count').innerText = allOrders.length;
+      const custList = document.getElementById('customer-orders-list');
+      const adminList = document.getElementById('admin-orders-list');
+
+      if (allOrders.length === 0) {
+        custList.innerHTML = `<p class="text-sm text-slate-500">No orders placed yet.</p>`;
+        adminList.innerHTML = `<p class="text-sm text-slate-500">No incoming orders yet.</p>`;
+        return;
+      }
+
+      custList.innerHTML = allOrders.map(o => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-slate-500">${o.order_code || '#' + o.id}</span>
+              ${getStatusBadge(o.status)}
+            </div>
+            <p class="font-extrabold text-slate-900 mt-1">${o.dish_name}</p>
+            <p class="text-xs text-slate-500 mt-0.5">To: ${o.customer_name} • ${o.address || o.city} • Paid via <b>${o.payment_method || 'UPI'}</b></p>
+          </div>
+          <div class="text-right">
+            <span class="text-lg font-extrabold text-slate-900">₹${o.amount}</span>
+          </div>
+        </div>
+      `).join('');
+
+      adminList.innerHTML = allOrders.map(o => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-extrabold text-orange-600">${o.order_code || '#' + o.id}</span>
+              <h4 class="font-extrabold text-slate-900">${o.dish_name}</h4>
+              <p class="text-xs text-slate-600">Customer: <b>${o.customer_name}</b> | Addr: ${o.address || o.city} | Payment: <b>${o.payment_method || 'UPI'}</b> | Total: <b>₹${o.amount}</b></p>
+            </div>
+            <div>${getStatusBadge(o.status)}</div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-200">
+            <button onclick="updateOrderStatus(${o.id}, 'Accepted & Preparing')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">✔ Accept Order</button>
+            <button onclick="updateOrderStatus(${o.id}, 'Out for Delivery')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">🛵 Out for Delivery</button>
+            <button onclick="updateOrderStatus(${o.id}, 'Delivered')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">🏁 Mark Delivered</button>
+            <button onclick="updateOrderStatus(${o.id}, 'Rejected - Item Not Available (Refund Initiated)')" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">✖ Not Available / Reject</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function updateOrderStatus(orderId, newStatus) {
+      await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
+        body: JSON.stringify({ status: newStatus })
       });
-      loadData();
+      await loadAllData();
     }
 
-    loadData();
+    function renderAdminDishes() {
+      const list = document.getElementById('admin-dishes-list');
+      if (allDishes.length === 0) {
+        list.innerHTML = `<p class="text-sm text-slate-500 py-2">No dishes added yet.</p>`;
+        return;
+      }
+      list.innerHTML = allDishes.map(d => {
+        const isAvail = d.is_available === 1 || d.is_available === true;
+        return `
+          <div class="py-3 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <img src="${d.media_url}" class="w-12 h-12 rounded-xl object-cover border border-slate-200" />
+              <div>
+                <p class="font-bold text-sm text-slate-900">${d.name} <span class="text-xs font-normal text-slate-500">(₹${d.price})</span></p>
+                <p class="text-xs text-slate-500">${d.restaurant}, ${d.city}</p>
+              </div>
+            </div>
+            <button onclick="toggleDishAvailability(${d.id}, ${!isAvail})" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${isAvail ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-red-100 text-red-700 hover:bg-red-200'}">
+              ${isAvail ? '● Available (Click to Mark Out of Stock)' : '○ Not Available (Click to Enable)'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function toggleDishAvailability(dishId, nextState) {
+      await fetch(`/api/dishes/${dishId}/availability`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_available: nextState })
+      });
+      await loadAllData();
+    }
+
+    document.getElementById('add-dish-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('upload-btn');
+      btn.disabled = true;
+      btn.innerText = 'Uploading to S3...';
+
+      const formData = new FormData(e.target);
+      try {
+        const res = await fetch('/api/dishes', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (res.ok) {
+          e.target.reset();
+          await loadAllData();
+          alert('✅ Dish & Image uploaded to S3 & RDS!');
+        } else {
+          alert('Upload Error: ' + data.error);
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Upload to S3 & Publish';
+      }
+    });
+
+    // दर १० सेकंदांनी ऑटो-रिफ्रेश आणि पहिला लोड
+    loadAllData();
+    setInterval(loadAllData, 10000);
   </script>
 </body>
 </html>

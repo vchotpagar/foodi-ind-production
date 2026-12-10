@@ -114,7 +114,8 @@ resource "aws_security_group" "rds_db_sg" {
     from_port       = 3306
     to_port         = 3306
     protocol        = "tcp"
-    security_groups = [aws_security_group.eks_app_sg.id]
+    security_groups = [aws_security_group.eks_app_sg.id,
+      aws_eks_cluster.foodi_eks.vpc_config[0].cluster_security_group_id]
   }
 
   ingress {

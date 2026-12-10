@@ -75,6 +75,7 @@ resource "aws_db_instance" "foodi_mysql" {
   instance_class         = "db.t3.micro"
   allocated_storage      = 20
   storage_type           = "gp3"
+  storage_encrypted      = true # डेटाबेस स्टोरेज एन्क्रिप्शन सुरू केले (AWS-0080 Fix)
   db_name                = "foodi_ind_db"
   username               = "admin"
   password               = random_password.db_password.result

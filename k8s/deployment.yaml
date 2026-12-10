@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: foodi-ind-container
-          image: <YOUR_AWS_ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/foodi-ind-repo:latest
+          image: 476510031621.dkr.ecr.ap-south-1.amazonaws.com/foodi-ind-prod-repo:latest
           ports:
             - containerPort: 3000
           envFrom:
@@ -29,11 +29,11 @@ spec:
                 name: foodi-ind-config # आपण Step 1 मध्ये बनवलेली YAML फाईल इथे जोडली आहे!
           env:
             - name: DB_HOST
-              value: "<YOUR_RDS_ENDPOINT>"
+              value: "foodi-ind-mysql-db.c7uoowys2b69.ap-south-1.rds.amazonaws.com"
             - name: S3_BUCKET_NAME
-              value: "<YOUR_S3_BUCKET_NAME>"
+              value: "foodi-ind-media-65882cfc"
             - name: DB_SECRET_NAME
-              value: "<YOUR_DB_SECRET_NAME>"
+              value: "foodi-ind-mysql-credentials-65882cfc"
           resources:
             requests:
               cpu: "200m" # प्रत्येक कंटेनरला किमान 0.2 vCPU आणि 256MB RAM राखीव

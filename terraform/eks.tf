@@ -21,6 +21,13 @@ resource "aws_iam_role_policy_attachment" "eks_cluster_policy" {
   role       = aws_iam_role.eks_cluster_role.name
 }
 
+# EKS Secrets ----KMS Key (AWS-0039 Fix)
+resource "aws_kms_key" "eks_kms" {
+  description             = "KMS key for Foodi Ind EKS Secretes"
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+}
+
 # 2. Amazon EKS Cluster (Private App Subnets मध्ये सुरक्षित)
 resource "aws_eks_cluster" "foodi_eks" {
   name     = "foodi-ind-cluster"
@@ -32,6 +39,13 @@ resource "aws_eks_cluster" "foodi_eks" {
     security_group_ids      = [aws_security_group.eks_app_sg.id]
     endpoint_private_access = true
     endpoint_public_access  = true # लॅपटॉपवरून kubectl चालवण्यासाठी सध्या true ठेवले आहे
+  }
+
+  encryption_config {
+    provider {
+      key_arm = aws_kms_key.eks_kms.arn
+    }
+    resources = ["secrets"]
   }
 
   depends_on = [aws_iam_role_policy_attachment.eks_cluster_policy]

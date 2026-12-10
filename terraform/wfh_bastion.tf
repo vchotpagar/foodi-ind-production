@@ -45,6 +45,17 @@ resource "aws_instance" "wfh_bastion" {
   vpc_security_group_ids = [aws_security_group.wfh_bastion_sg.id]
   iam_instance_profile   = aws_iam_instance_profile.wfh_bastion_profile.name
 
+  #AWS-0028 Fix: IMDSv2 .............SSRF attack prevention 
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
+
+  #AWS-0131 Fix: encrypt server HDD
+  root_block_device {
+    encrypted = true
+  }
+
   # सर्व्हर सुरू होताच MySQL Client आणि kubectl आपोआप इन्स्टॉल होतील
   user_data = <<-EOF
               #!/bin/bash

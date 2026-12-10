@@ -18,10 +18,28 @@ resource "aws_s3_bucket" "food_media_bucket" {
 resource "aws_s3_bucket_public_access_block" "media_bucket_access" {
   bucket = aws_s3_bucket.food_media_bucket.id
 
-  block_public_acls       = false
+  block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+# S3 Bucket एन्क्रिप्शनसाठी स्वतंत्र Customer Managed KMS Key (AWS-0132 Fix)
+resource "aws_kms_key" "s3_kms" {
+  description             = "KMS key for Foodi Ind S3 Food Media Encryption"
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "media_bucket_encryption" {
+  bucket = aws_s3_bucket.food_media_bucket.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      kms_master_key_id = aws_kms_key.s3_kms.arn
+      sse_algorithm     = "aws:kms"
+    }
+  }
 }
 
 # ब्राउझरवरून S3 मधील इमेज/व्हिडिओ दाखवण्यासाठी CORS नियम
@@ -75,6 +93,7 @@ resource "aws_db_instance" "foodi_mysql" {
   instance_class         = "db.t3.micro"
   allocated_storage      = 20
   storage_type           = "gp3"
+  storage_encrypted      = true # डेटाबेस स्टोरेज एन्क्रिप्शन सुरू केले (AWS-0080 Fix)
   db_name                = "foodi_ind_db"
   username               = "admin"
   password               = random_password.db_password.result

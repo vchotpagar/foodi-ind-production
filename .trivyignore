@@ -1,0 +1,10 @@
+# Approved Architecture Exceptions for Foodi Ind Production Lab
+# 1. Public ALB & Bastion Subnets require public IPs
+AVD-AWS-0164
+
+# 2. EKS API endpoint kept public for Windows laptop kubectl lab access
+AVD-AWS-0040
+AVD-AWS-0041
+
+# 3. Outbound HTTPS (port 443) required for AWS APIs (ECR, S3, Secrets Manager, SSM)
+AVD-AWS-0104

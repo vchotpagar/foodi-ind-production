@@ -1,10 +1,11 @@
-# 1. Application Load Balancer (ALB) Security Group - Public Traffic साठी
+# 1. Application Load Balancer (ALB) Security Group
 resource "aws_security_group" "alb_sg" {
   name        = "foodi-ind-alb-sg"
   description = "Allow HTTP and HTTPS from Internet"
   vpc_id      = aws_vpc.foodi_vpc.id
 
   ingress {
+    description = "HTTP from Internet"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
@@ -12,6 +13,7 @@ resource "aws_security_group" "alb_sg" {
   }
 
   ingress {
+    description = "HTTPS from Internet"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
@@ -19,10 +21,11 @@ resource "aws_security_group" "alb_sg" {
   }
 
   egress {
+    description = "Forward traffic only inside VPC"
     from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["10.0.0.0/16"]
   }
 
   tags = {
@@ -30,18 +33,26 @@ resource "aws_security_group" "alb_sg" {
   }
 }
 
-# 2. Work-From-Home (WFH) Developer & Admin Bastion Security Group
-# टीप: यात आपण पोर्ट 22 (SSH) उघडा न ठेवता AWS SSM Session Manager वापरणार आहोत (Zero-Trust Security)
+# 2. Work-From-Home (WFH) Developer Bastion Security Group
 resource "aws_security_group" "wfh_bastion_sg" {
   name        = "foodi-ind-wfh-bastion-sg"
   description = "Security group for WFH developers connecting via AWS SSM"
   vpc_id      = aws_vpc.foodi_vpc.id
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "Allow HTTPS outbound for SSM and package updates"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "Allow internal VPC traffic"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["10.0.0.0/16"]
   }
 
   tags = {
@@ -72,10 +83,19 @@ resource "aws_security_group" "eks_app_sg" {
   }
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "Allow HTTPS outbound to AWS APIs (ECR, S3, Secrets Manager)"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "Allow internal VPC communication (RDS & EKS Nodes)"
+    from_port   = 0
+    to_port     = 65535
+    protocol    = "tcp"
+    cidr_blocks = ["10.0.0.0/16"]
   }
 
   tags = {
@@ -83,7 +103,7 @@ resource "aws_security_group" "eks_app_sg" {
   }
 }
 
-# 4. RDS MySQL Database Security Group (Private DB Layer)
+# 4. RDS MySQL Database Security Group (Fully Isolated - No Outbound Egress)
 resource "aws_security_group" "rds_db_sg" {
   name        = "foodi-ind-rds-db-sg"
   description = "Allow MySQL port 3306 only from EKS Apps and WFH Bastion"
@@ -103,13 +123,6 @@ resource "aws_security_group" "rds_db_sg" {
     to_port         = 3306
     protocol        = "tcp"
     security_groups = [aws_security_group.wfh_bastion_sg.id]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
   }
 
   tags = {

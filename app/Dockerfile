@@ -17,7 +17,7 @@ COPY . .
 EXPOSE 3000
 
 # सुरक्षिततेसाठी root ऐवजी node युजर वापरणे (DevSecOps Best Practice)
-USER root
+USER node
 
 # ॲप सुरू करणे
 CMD ["npm", "start"]

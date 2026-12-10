@@ -8,7 +8,7 @@ on:
 
 env:
   AWS_REGION: ap-south-1
-  ECR_REPOSITORY: foodi-ind-repo
+  ECR_REPOSITORY: foodi-ind-prod-repo
 
 jobs:
   # JOB 1: Terraform Code Quality & IaC Security Scan
